@@ -1,0 +1,67 @@
+# Build the nl-image-gen and nl-image-gen-mcp images and push them to zot
+# (registry.homelab), HOMELAB-137. Same pattern as homelab-kb (HOMELAB-136).
+#
+# Tags: the full commit SHA (immutable, for pinning/rollback) and `main`
+# (moving, what VM 200 deploys by default via docker-compose.vm.yml).
+# Deploy stays manual: push, wait for this job, then Deploy in Dokploy.
+#
+# Secrets (Gitea user-level, aclinton → Settings → Actions → Secrets; shared by all repos):
+#   REGISTRY_USER      gitea_actions (zot account with read/create/update)
+#   REGISTRY_PASSWORD  its password
+name: image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "*.py"
+      - templates/**
+      - Dockerfile
+      - .dockerignore
+      - requirements.txt
+      - mcp_server/**
+      - .gitea/workflows/image.yml
+  workflow_dispatch:
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_APP: registry.homelab/nl-image-gen
+  IMAGE_MCP: registry.homelab/nl-image-gen-mcp
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to zot
+        run: echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login registry.homelab -u "${{ secrets.REGISTRY_USER }}" --password-stdin
+
+      - name: Build app
+        run: |
+          docker build \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            -t "$IMAGE_APP:${{ github.sha }}" -t "$IMAGE_APP:main" .
+
+      - name: Build mcp
+        run: |
+          docker build \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            -t "$IMAGE_MCP:${{ github.sha }}" -t "$IMAGE_MCP:main" mcp_server
+
+      - name: Push
+        run: |
+          docker push "$IMAGE_APP:${{ github.sha }}"
+          docker push "$IMAGE_APP:main"
+          docker push "$IMAGE_MCP:${{ github.sha }}"
+          docker push "$IMAGE_MCP:main"
+
+      - name: Log out
+        if: always()
+        run: docker logout registry.homelab || true

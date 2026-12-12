@@ -1,0 +1,67 @@
+# Standalone-host variant (Dokploy on VM 200 `docker-private`, HOMELAB-137).
+# Point Dokploy's Compose Path at this file. Self-contained on purpose (no
+# `extends`): Dokploy re-serializes the compose file. Keep the environment blocks
+# in step with docker-compose.yml by hand.
+#
+# Differences from docker-compose.yml:
+# - No build on the host: Gitea Actions (.gitea/workflows/image.yml) builds both
+#   images and pushes them to zot. TAG defaults to `main`; set it to a commit
+#   SHA in Dokploy's Environment tab to pin or roll back. pull_policy always so
+#   a redeploy picks up a new `main`.
+# - No env_file: set the keys in Dokploy's Environment tab. SECRET_KEY has no
+#   default and must be set.
+# - The gallery DB lives in Dokploy's ../files/data dir (bind mount, not a named
+#   volume), which survives redeploys.
+# - Host ports default to 5051 (app) and 8088 (MCP), same as on Unraid. pi5 Caddy
+#   proxies imagegen.homelab to 192.168.50.53:5051 and imagegen-mcp.homelab to
+#   192.168.50.53:8088.
+# - NL_IMAGE_GEN_PUBLIC_URL defaults to http://imagegen.homelab instead of the
+#   hardcoded Unraid IP.
+services:
+  nl-image-gen:
+    image: registry.homelab/nl-image-gen:${TAG:-main}
+    pull_policy: always
+    container_name: nl-image-gen
+    restart: always
+    mem_limit: 192m
+    ports:
+      - "${APP_PORT:-5051}:${APP_PORT:-5051}"
+    volumes:
+      - ../files/data:/data
+    environment:
+      PORT: "${APP_PORT:-5051}"
+      COMFY_HOST: "${COMFY_HOST:-192.168.50.121}"
+      COMFY_PORT: "${COMFY_PORT:-8188}"
+      LLM_HOST: "${LLM_HOST:-192.168.50.46}"
+      LLM_PORT: "${LLM_PORT:-11434}"
+      LLM_MODEL: "${LLM_MODEL:-qwen3:8b}"
+      EMBED_HOST: "${EMBED_HOST:-192.168.50.46}"
+      EMBED_PORT: "${EMBED_PORT:-11435}"
+      GALLERY_DB_PATH: /data/gallery.db
+      SECRET_KEY: "${SECRET_KEY:?set SECRET_KEY}"
+      MCP_API_KEY: "${MCP_API_KEY:-}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      OAUTH_REDIRECT_BASE: "${OAUTH_REDIRECT_BASE:-}"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:${APP_PORT:-5051}/health',timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  nl-image-gen-mcp:
+    image: registry.homelab/nl-image-gen-mcp:${TAG:-main}
+    pull_policy: always
+    container_name: nl-image-gen-mcp
+    restart: always
+    mem_limit: 128m
+    ports:
+      - "${MCP_PORT:-8088}:${MCP_PORT:-8088}"
+    environment:
+      NL_IMAGE_GEN_URL: "http://nl-image-gen:${APP_PORT:-5051}"
+      NL_IMAGE_GEN_PUBLIC_URL: "${NL_IMAGE_GEN_PUBLIC_URL:-http://imagegen.homelab}"
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "${MCP_PORT:-8088}"
+      MCP_API_KEY: "${MCP_API_KEY:-}"
+    depends_on:
+      - nl-image-gen

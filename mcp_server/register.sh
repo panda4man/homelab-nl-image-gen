@@ -2,17 +2,15 @@
 # Registers nl-image-gen-mcp with Claude Code on this machine (user scope, so it's
 # available in every project, not just this repo). Run on any LAN machine that has
 # Claude Code installed; the MCP server itself must already be running (see
-# nl-image-gen/docker-compose.yml), typically on the Unraid box.
+# nl-image-gen/docker-compose.vm.yml), on VM 200 behind Caddy at imagegen-mcp.homelab.
 #
-# Usage: ./register.sh [host] [port]
-#   host  defaults to 192.168.50.46 (the Unraid box)
-#   port  defaults to 8000 (MCP_PORT's default)
+# Usage: ./register.sh [url]
+#   url  defaults to http://imagegen-mcp.homelab/mcp
 set -euo pipefail
 
-HOST="${1:-192.168.50.46}"
-PORT="${2:-8000}"
+URL="${1:-http://imagegen-mcp.homelab/mcp}"
 
-claude mcp add --transport http nl-image-gen "http://${HOST}:${PORT}/mcp" --scope user
+claude mcp add --transport http nl-image-gen "${URL}" --scope user
 
-echo "Registered nl-image-gen at http://${HOST}:${PORT}/mcp (user scope)."
+echo "Registered nl-image-gen at ${URL} (user scope)."
 echo "Run 'claude mcp list' to confirm, or 'claude mcp remove nl-image-gen' to undo."

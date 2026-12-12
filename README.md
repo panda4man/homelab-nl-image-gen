@@ -92,6 +92,8 @@ docker compose up -d --build
 ```
 This also brings up the MCP server (`nl-image-gen-mcp`) at `http://<this-host-ip>:8000/mcp`
 for AI agents on the LAN — connect any MCP client (Streamable HTTP transport) to that URL.
+In the homelab the deployed endpoint is `http://imagegen-mcp.homelab/mcp`; register it with
+`mcp_server/register.sh [url]`, which defaults to that URL.
 
 Both ports are configurable, not hardcoded: set `PORT` (Flask app, default `5001`) and/or
 `MCP_PORT` (MCP server, default `8000`) in `.env` — Compose reads that same file for both the
@@ -112,3 +114,22 @@ Unraid).
   broken `ProgramArguments` path (fixed last session) — if ComfyUI is ever unreachable and
   `make status` shows it not running, check `launchctl print gui/$(id -u)/com.local.run-comfyui`
   for `last exit code` before assuming it's a code problem.
+
+## Deploy on VM 200 (Dokploy)
+
+Production runs on VM 200 (`docker-private`, 192.168.50.53) under Dokploy, not Unraid.
+
+- **Images:** `.gitea/workflows/image.yml` builds `registry.homelab/nl-image-gen` (repo root)
+  and `registry.homelab/nl-image-gen-mcp` (`mcp_server/`) on push to `main` and pushes them to
+  zot, tagged with the commit SHA and `main`. Base images and Python dependencies are pinned.
+- **Compose:** point Dokploy's Compose Path at `docker-compose.vm.yml`. It pulls the images
+  (`TAG` defaults to `main`; set a SHA to pin or roll back), has no `env_file` and no named
+  volumes. Deploy is manual: push, wait for the CI job, then Deploy.
+- **Dokploy env keys (names only, set values in the Environment tab):** `SECRET_KEY`
+  (required), `MCP_API_KEY`, `APP_PORT`, `MCP_PORT`, `COMFY_HOST`, `COMFY_PORT`, `LLM_HOST`,
+  `LLM_PORT`, `LLM_MODEL`, `EMBED_HOST`, `EMBED_PORT`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`, `OAUTH_REDIRECT_BASE`, `NL_IMAGE_GEN_PUBLIC_URL`, `TAG`.
+- **Data:** the gallery DB is bind-mounted from `../files/data` (Dokploy's files dir, survives
+  redeploys), so `gallery.db` lives at `../files/data/gallery.db`.
+- **URLs:** `http://imagegen.homelab` (web app, host port 5051) and
+  `http://imagegen-mcp.homelab/mcp` (MCP, host port 8088), both proxied by Caddy on pi5.
