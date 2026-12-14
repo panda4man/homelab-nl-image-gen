@@ -13,8 +13,8 @@
 # - The gallery DB lives in Dokploy's ../files/data dir (bind mount, not a named
 #   volume), which survives redeploys.
 # - Host ports default to 5051 (app) and 8088 (MCP), same as on Unraid. pi5 Caddy
-#   proxies imagegen.homelab to 192.168.50.53:5051 and imagegen-mcp.homelab to
-#   192.168.50.53:8088.
+#   proxies imagegen.homelab/mcp* to 192.168.50.53:8088 and the rest of
+#   imagegen.homelab to 192.168.50.53:5051.
 # - NL_IMAGE_GEN_PUBLIC_URL defaults to http://imagegen.homelab instead of the
 #   hardcoded Unraid IP.
 services:
@@ -44,9 +44,9 @@ services:
       GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
       OAUTH_REDIRECT_BASE: "${OAUTH_REDIRECT_BASE:-}"
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:${APP_PORT:-5051}/health',timeout=5)"]
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:${APP_PORT:-5051}/health',timeout=10)"]
       interval: 30s
-      timeout: 10s
+      timeout: 15s
       retries: 3
 
   nl-image-gen-mcp:

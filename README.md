@@ -92,7 +92,7 @@ docker compose up -d --build
 ```
 This also brings up the MCP server (`nl-image-gen-mcp`) at `http://<this-host-ip>:8000/mcp`
 for AI agents on the LAN — connect any MCP client (Streamable HTTP transport) to that URL.
-In the homelab the deployed endpoint is `http://imagegen-mcp.homelab/mcp`; register it with
+In the homelab the deployed endpoint is `http://imagegen.homelab/mcp`; register it with
 `mcp_server/register.sh [url]`, which defaults to that URL.
 
 Both ports are configurable, not hardcoded: set `PORT` (Flask app, default `5001`) and/or
@@ -132,4 +132,5 @@ Production runs on VM 200 (`docker-private`, 192.168.50.53) under Dokploy, not U
 - **Data:** the gallery DB is bind-mounted from `../files/data` (Dokploy's files dir, survives
   redeploys), so `gallery.db` lives at `../files/data/gallery.db`.
 - **URLs:** `http://imagegen.homelab` (web app, host port 5051) and
-  `http://imagegen-mcp.homelab/mcp` (MCP, host port 8088), both proxied by Caddy on pi5.
+  `http://imagegen.homelab/mcp` (MCP, host port 8088). Caddy on pi5 routes `/mcp*` to the
+  MCP port and everything else to the app, so no separate DNS name is needed.

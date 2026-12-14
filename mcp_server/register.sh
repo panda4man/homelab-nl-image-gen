@@ -2,13 +2,13 @@
 # Registers nl-image-gen-mcp with Claude Code on this machine (user scope, so it's
 # available in every project, not just this repo). Run on any LAN machine that has
 # Claude Code installed; the MCP server itself must already be running (see
-# nl-image-gen/docker-compose.vm.yml), on VM 200 behind Caddy at imagegen-mcp.homelab.
+# nl-image-gen/docker-compose.vm.yml), on VM 200 behind Caddy at imagegen.homelab/mcp.
 #
 # Usage: ./register.sh [url]
-#   url  defaults to http://imagegen-mcp.homelab/mcp
+#   url  defaults to http://imagegen.homelab/mcp
 set -euo pipefail
 
-URL="${1:-http://imagegen-mcp.homelab/mcp}"
+URL="${1:-http://imagegen.homelab/mcp}"
 
 claude mcp add --transport http nl-image-gen "${URL}" --scope user
 
